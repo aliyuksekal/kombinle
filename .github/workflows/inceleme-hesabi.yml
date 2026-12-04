@@ -1,0 +1,58 @@
+name: Google Play inceleme hesabı
+# Play inceleme ekibi için giriş yapılabilen, süresiz Pro'lu demo hesap.
+# Gerekli gizliler: INCELEME_EPOSTA, INCELEME_SIFRE (Play Console'daki "Uygulama erişimi"ne girilenle aynı)
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/inceleme-hesabi.yml", "server/araclar/inceleme-hesabi.mjs"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hesap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Sunucu ve inceleme hesabı
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          EPOSTA_GONDEREN: ${{ secrets.EPOSTA_GONDEREN }}
+          REKLAM_IBAN: ${{ secrets.REKLAM_IBAN }}
+          REKLAM_ALICI: ${{ secrets.REKLAM_ALICI }}
+          REKLAM_FIYAT: ${{ secrets.REKLAM_FIYAT }}
+          REKLAM_INDIRIM: ${{ secrets.REKLAM_INDIRIM }}
+          INCELEME_EPOSTA: ${{ secrets.INCELEME_EPOSTA }}
+          INCELEME_SIFRE: ${{ secrets.INCELEME_SIFRE }}
+        run: |
+          if [ -z "$INCELEME_EPOSTA" ] || [ -z "$INCELEME_SIFRE" ]; then
+            echo "::error::INCELEME_EPOSTA ve INCELEME_SIFRE gizlilerini ekleyip bu işi yeniden çalıştırın."
+            exit 1
+          fi
+          INCELEME_EPOSTA=$(printf '%s' "$INCELEME_EPOSTA" | tr -d '[:space:]' | tr 'A-Z' 'a-z')
+          INCELEME_SIFRE=$(printf '%s' "$INCELEME_SIFRE" | tr -d '\r\n')
+          echo "::add-mask::$INCELEME_SIFRE"
+          export INCELEME_EPOSTA INCELEME_SIFRE
+          GEMINI_API_KEY=$(printf '%s' "$GEMINI_API_KEY" | tr -d '[:space:]"'"'")
+          echo "::add-mask::$GEMINI_API_KEY"
+          export GEMINI_API_KEY
+          UYGULAMA_ANAHTARI=$(printf '%s' "kombinle-uygulama:$GEMINI_API_KEY" | sha256sum | cut -d' ' -f1)
+          echo "::add-mask::$UYGULAMA_ANAHTARI"
+          export UYGULAMA_ANAHTARI
+          CIKTI=$(mktemp)
+          GITHUB_OUTPUT="$CIKTI" bash server/kur.sh > sunucu.log 2>&1 || { tail -30 sunucu.log; exit 1; }
+          SUNUCU_URL=$(sed -n 's/^url=//p' "$CIKTI" | head -1)
+          [ -n "$SUNUCU_URL" ] || { echo "sunucu adresi alınamadı"; exit 1; }
+          export SUNUCU_URL
+          node server/araclar/inceleme-hesabi.mjs
+          # inceleme ekibi tüm özellikleri görebilsin: süresiz Pro hediyesi
+          cd server
+          printf '%s' "$INCELEME_EPOSTA" | grep -Eq '^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$' || { echo "e-posta biçimi uygun değil"; exit 1; }
+          npx --no-install wrangler d1 execute kombinle --remote --command "INSERT OR REPLACE INTO pro_hediye (hesap, bitis, zaman) SELECT id, 0, $(date +%s000) FROM hesap WHERE eposta = '$INCELEME_EPOSTA'" > /dev/null
+          echo "Pro hediyesi verildi. Hesap hazır."
