@@ -153,6 +153,8 @@ function anketPaylas(x) {
   metinPaylas(t('akWpMesaj', kirp(x.soru, 140) || t('akVarsayilan'), adres + '/a/' + x.id), 'whatsapp');
 }
 function davetEt() {
+  var hb = hesapBilgi();
+  if (hb && /^[a-f0-9]{12}$/.test(hb.kod || '')) { davetPaylas(hb.kod); return; }   // giriş yapmışsa kişisel davet linki
   olay('davet'); LS.yaz('davetEtti', true);
   metinPaylas(t('davetMesaj', PLAY_ADRES), 'whatsapp');
 }

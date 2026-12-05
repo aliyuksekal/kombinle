@@ -86,6 +86,7 @@ public class AnaEkran extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         geriKaydet();
+        Davet.oku(this);   // arkadaşını getir: Play'den davet kodu (yalnız ilk açılışta)
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         koyuCubuk = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
 

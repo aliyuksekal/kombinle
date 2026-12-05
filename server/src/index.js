@@ -139,7 +139,13 @@ async function yonlendir(istek, env, ctx) {
   const kat = hesap && hesap.kadi === 'admin' ? 10 : 1;
   if (await env.DB.prepare('SELECT 1 FROM engelli WHERE cihaz = ?1 OR cihaz = substr(?1, 1, 12)').bind(cihaz).first()) throw new Hata('engelli', 403);
 
+  // davet edilen kişinin gerçek kullanımı sayılır (7 farklı gün + içerik kullanımı)
+  if (hesap && DAVET_ICERIK[islem[1]] !== undefined) {
+    const is_ = davetIlerle(env, hesap.id, DAVET_ICERIK[islem[1]]).catch(e => console.warn('davet', String(e && e.message)));
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(is_); else await is_;
+  }
   switch (islem[1]) {
+    case 'davetim': hesapGerek(); return json(await davetDurumu(env, hesap));
     case 'kayit': await kotaDus(env, ['giris_ip:' + ip]); return json(await kayit(env, govde, dogrulama.cihaz));
     case 'giris': await kotaDus(env, ['giris_ip:' + ip]); return json(await giris(env, govde, dogrulama.cihaz));
     case 'sifre': await kotaDus(env, ['giris_ip:' + ip]); return json(await sifreSifirla(env, govde));
@@ -1673,6 +1679,63 @@ function epostaGizle(e) {
   const [a, b] = String(e).split('@');
   return (a.length <= 2 ? a.charAt(0) : a.slice(0, 2)) + '***@' + (b || '');
 }
+
+/* --- Arkadaşını getir ------------------------------------------------------
+   Her hesabın davet kodu, herkese açık profil kodudur (12 hane). Davet linki Google Play'e gider;
+   uygulama ilk açılışta kodu Play'in kurulum yönlendirmesinden (Install Referrer) okur ve kayıtta gönderir.
+   Davet edilen kişiye hemen 3 gün Kraliçe Modu verilir. Davet eden için kişi ancak 7 farklı günde
+   uygulamayı kullanıp en az 5 kez içerik özelliği (kombin, sohbet, tanıma, paylaşım…) kullanınca SAYILIR.
+   Her 100 sayılan davet = 30 gün Kraliçe Modu; 1000 sayılan davet = ömür boyu.
+   Hileye karşı: bir telefondan tek hesap (kayıtta zaten var), bir telefon yalnız bir kez davetli olabilir,
+   kendini davet edemezsin, kayıttan sonra kod eklenemez. */
+const DAVET_GUN = 7, DAVET_ICERIK_SAYI = 5, DAVET_BLOK = 100, DAVET_OMUR = 1000, DAVET_HEDIYE_GUN = 3, DAVET_ODUL_GUN = 30;
+const DAVET_ICERIK = { merhaba: 0, kombin: 1, tani: 1, renk: 1, analiz: 1, sohbet: 1, paylas: 1, anket: 1, siparis: 1, anketoy: 1, oy: 1, yorum: 1 };
+async function davetBagla(env, yeniId, kodHam, cihazKod) {
+  try {
+    const kod = String(kodHam || '').toLowerCase().trim();
+    if (!/^[a-f0-9]{12}$/.test(kod) || !cihazKod) return 0;
+    const eden = await env.DB.prepare('SELECT id, cihaz FROM hesap WHERE kod = ?').bind(kod).first();
+    if (!eden || eden.id === yeniId || (eden.cihaz && eden.cihaz === cihazKod)) return 0;
+    const r = await env.DB.prepare('INSERT OR IGNORE INTO davet (davetli, davet_eden, cihaz, zaman) VALUES (?, ?, ?, ?)').bind(yeniId, eden.id, cihazKod, Date.now()).run();
+    if (!r.meta || !r.meta.changes) return 0;   // bu telefon daha önce davetli olmuş
+    const bitis = Date.now() + DAVET_HEDIYE_GUN * 86400000;
+    await env.DB.prepare('INSERT INTO pro_hediye (hesap, bitis, zaman) VALUES (?, ?, ?) ON CONFLICT(hesap) DO NOTHING').bind(yeniId, bitis, Date.now()).run();
+    return bitis;
+  } catch (e) { console.warn('davet', String(e && e.message)); return 0; }
+}
+async function davetIlerle(env, hesapId, icerik) {
+  const gun = gunAnahtari(Date.now());
+  const r = await env.DB.prepare('UPDATE davet SET gunler = gunler + (CASE WHEN son_gun = ?2 THEN 0 ELSE 1 END), son_gun = ?2, icerik = MIN(icerik + ?3, 1000) WHERE davetli = ?1 AND sayildi = 0 RETURNING davet_eden, gunler, icerik')
+    .bind(hesapId, gun, icerik).first();
+  if (!r || r.gunler < DAVET_GUN || r.icerik < DAVET_ICERIK_SAYI) return;
+  const s = await env.DB.prepare('UPDATE davet SET sayildi = 1, sayilma_zaman = ? WHERE davetli = ? AND sayildi = 0').bind(Date.now(), hesapId).run();
+  if (!s.meta || !s.meta.changes) return;   // aynı anda iki istek: bir kez sayılır
+  await davetOdulVer(env, r.davet_eden);
+}
+async function davetOdulVer(env, edenId) {
+  const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM davet WHERE davet_eden = ? AND sayildi = 1').bind(edenId).first()).n || 0;
+  const o = await env.DB.prepare('SELECT verilen, omur FROM davet_odul WHERE hesap = ?').bind(edenId).first() || { verilen: 0, omur: 0 };
+  const blok = Math.floor(n / DAVET_BLOK), omur = n >= DAVET_OMUR ? 1 : 0;
+  if (blok <= o.verilen && omur <= o.omur) return;
+  const p = await env.DB.prepare('SELECT bitis FROM pro_hediye WHERE hesap = ?').bind(edenId).first();
+  let bitis;
+  if (omur || (p && p.bitis === 0)) bitis = 0;   // ömür boyu (ya da zaten süresiz)
+  else bitis = Math.max(Date.now(), p ? p.bitis : 0) + (blok - o.verilen) * DAVET_ODUL_GUN * 86400000;
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO pro_hediye (hesap, bitis, zaman) VALUES (?, ?, ?) ON CONFLICT(hesap) DO UPDATE SET bitis = excluded.bitis, zaman = excluded.zaman').bind(edenId, bitis, Date.now()),
+    env.DB.prepare('INSERT INTO davet_odul (hesap, verilen, omur, zaman) VALUES (?, ?, ?, ?) ON CONFLICT(hesap) DO UPDATE SET verilen = excluded.verilen, omur = excluded.omur, zaman = excluded.zaman').bind(edenId, blok, omur, Date.now())
+  ]);
+}
+async function davetDurumu(env, hesap) {
+  const [a, o] = await env.DB.batch([
+    env.DB.prepare('SELECT SUM(CASE WHEN sayildi = 1 THEN 1 ELSE 0 END) AS sayilan, SUM(CASE WHEN sayildi = 0 THEN 1 ELSE 0 END) AS bekleyen FROM davet WHERE davet_eden = ?').bind(hesap.id),
+    env.DB.prepare('SELECT verilen, omur FROM davet_odul WHERE hesap = ?').bind(hesap.id)
+  ]);
+  const x = (a.results && a.results[0]) || {}, y = (o.results && o.results[0]) || {};
+  return { ok: true, kod: hesap.kimlik.slice(0, 12), sayilan: x.sayilan || 0, bekleyen: x.bekleyen || 0, odulAy: y.verilen || 0, omur: !!y.omur,
+    blok: DAVET_BLOK, omurHedef: DAVET_OMUR, gun: DAVET_GUN, hediyeGun: DAVET_HEDIYE_GUN };
+}
+
 async function kayit(env, g, hamCihaz) {
   const ad = metin(g.ad, 24), eposta = metin(g.eposta, 254).toLowerCase();
   if (ad.length < 2) throw new Hata('ad');
@@ -1701,7 +1764,9 @@ async function kayit(env, g, hamCihaz) {
   } catch (e) { throw new Hata(/kadi/i.test(String(e && e.message)) ? 'alinmis' : 'kayitli', 409); }   // aynı anda iki kayıt yarışı
   const kimlik = await hesapKimlik(env, id);
   await profilYaz(env, kimlik, ad, kadi || '').run();
-  return { ok: true, oturum: await oturumAc(env, id), kurtarma, hesap: { ad, eposta, kod: kimlik.slice(0, 12), kadi: kadi || '', bio: '', yonetici: false } };
+  const hediye = await davetBagla(env, id, g.davet, cihazKod);
+  return { ok: true, oturum: await oturumAc(env, id), kurtarma, davetHediye: !!hediye,
+    hesap: { ad, eposta, kod: kimlik.slice(0, 12), kadi: kadi || '', bio: '', yonetici: false, av: 0, pro: hediye ? proDurum(hediye) : 0 } };
 }
 
 async function giris(env, g, hamCihaz) {

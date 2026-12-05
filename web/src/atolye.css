@@ -625,3 +625,25 @@ html.klavye-acik nav.alt-menu{display:none}
 .ka-girdi{width:100%;border-radius:99px;padding:12px 16px;font-size:15px}
 .ka-durum{text-align:center;margin:18px 0}
 .ka-durum[hidden]{display:none}
+
+/* ---------- Arkadaşını getir ---------- */
+.ag-sayfa { display: flex; flex-direction: column; gap: 14px; padding-bottom: 10px; }
+.ag-kahraman { text-align: center; padding: 6px 4px 0; }
+.ag-kahraman h3 { font-family: var(--serif); font-size: 24px; line-height: 1.2; margin: 10px 0 6px; color: var(--murekkep); }
+.ag-tac { width: 64px; height: 64px; margin: 0 auto; border-radius: 20px; display: grid; place-items: center; background: linear-gradient(135deg, #ffd76a, #ffab3d); color: #3a1a00; }
+.ag-tac .ik { width: 34px; height: 34px; }
+.ag-kart { background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: 18px; padding: 16px; }
+.ag-sayi { text-align: center; color: var(--soluk); font-size: 16px; }
+.ag-sayi b { font-size: 40px; color: var(--murekkep); font-weight: 800; }
+.ag-cubuk { position: relative; height: 12px; border-radius: 99px; background: var(--yuzey2); overflow: hidden; margin: 12px 0 8px; }
+.ag-cubuk i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, #ffd76a, var(--vurgu)); transition: width .6s ease; }
+.ag-alt { text-align: center; color: var(--soluk); font-size: 13.5px; margin: 0 0 12px; }
+.ag-satirlar > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--cizgi); font-size: 14.5px; }
+.ag-satirlar span { color: var(--soluk); }
+.ag-satirlar b { color: var(--murekkep); }
+.ag-etiket { font-weight: 700; margin: 0 0 8px; color: var(--murekkep); }
+.ag-link { font-size: 12.5px; word-break: break-all; padding: 10px 12px; border-radius: 12px; background: var(--yuzey2); color: var(--soluk); user-select: all; }
+.ag-dugmeler { display: flex; gap: 10px; margin: 12px 0 6px; }
+.ag-dugmeler .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ag-kural { margin: 0; padding-left: 18px; color: var(--soluk); font-size: 13.5px; line-height: 1.5; }
+.ag-kural li { margin: 4px 0; }

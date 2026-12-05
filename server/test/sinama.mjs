@@ -957,6 +957,55 @@ ok((await iste('/v1/ben', {}, E)).durum === 401, 'silinen hesabın oturumu kapan
   ok((await iste('/v1/akis', { sira: 'secki' }, cihazD)).veri.liste.every(x => x.id !== eceP), 'seçkiden çıkarıldı');
 }
 
+// arkadaşını getir: davet linki, 3 gün hediye, 7 gün + içerik sayılma, 100 = 30 gün, 1000 = ömür boyu
+{
+  const DAVETCI = '1'.repeat(64), YENI = '2'.repeat(64), YENI2 = '3'.repeat(64), SAHTE = '4'.repeat(64);
+  let r = await iste('/v1/kayit', { ad: 'Davetci', eposta: 'davetci@ornek.com', sifre: 'sifre-davetci-1' }, DAVETCI);
+  OTURUM[DAVETCI] = r.veri.oturum;
+  const d0 = (await iste('/v1/davetim', {}, DAVETCI)).veri;
+  ok(d0.ok && /^[a-f0-9]{12}$/.test(d0.kod) && d0.sayilan === 0 && d0.bekleyen === 0, 'davet kodu ve boş sayaç');
+  ok((await iste('/v1/davetim', {}, SAHTE)).durum === 401, 'davet durumu giriş ister');
+  r = await iste('/v1/kayit', { ad: 'Yeni', eposta: 'yeni@ornek.com', sifre: 'sifre-yeni-123', davet: d0.kod }, YENI);
+  OTURUM[YENI] = r.veri.oturum;
+  ok(r.veri.davetHediye === true && r.veri.hesap.pro > Date.now() + 2.9 * 86400000, 'davetli 3 gün Kraliçe Modu aldı');
+  // kendini davet: aynı telefon zaten hesaplı olduğu için kayıt olamaz; başka telefondan kendi kodunu yazmak da sayılmaz
+  r = await iste('/v1/kayit', { ad: 'Kotu', eposta: 'kotu@ornek.com', sifre: 'sifre-kotu-1234', davet: 'zzzzzzzzzzzz' }, YENI2);
+  OTURUM[YENI2] = r.veri.oturum;
+  ok(r.veri.ok && !r.veri.davetHediye, 'geçersiz davet kodu hediye vermez');
+  let d = (await iste('/v1/davetim', {}, DAVETCI)).veri;
+  ok(d.bekleyen === 1 && d.sayilan === 0, 'davetli bekliyor (henüz sayılmadı)');
+  await iste('/v1/merhaba', { olaylar: {} }, YENI);
+  ok((await iste('/v1/davetim', {}, DAVETCI)).veri.sayilan === 0, 'tek gün kullanım sayılmaz');
+  db.exec("UPDATE davet SET gunler = 6, son_gun = '2000-01-01', icerik = 4 WHERE davet_eden = (SELECT id FROM hesap WHERE eposta = 'davetci@ornek.com')");
+  await iste('/v1/merhaba', { olaylar: {} }, YENI);
+  ok((await iste('/v1/davetim', {}, DAVETCI)).veri.sayilan === 0, '7 gün oldu ama içerik az: sayılmaz');
+  await iste('/v1/oy', { id: 'yokyokyokyokyokyokyo', oy: 1 }, YENI);   // içerik kullanımı (sonuç önemli değil)
+  d = (await iste('/v1/davetim', {}, DAVETCI)).veri;
+  ok(d.sayilan === 1 && d.bekleyen === 0, '7 gün + içerik: davet sayıldı');
+  // 100'e tamamla: 99 sayılmış sahte davet + 1 bekleyen
+  const eden = db.prepare("SELECT id FROM hesap WHERE eposta = 'davetci@ornek.com'").get().id;
+  const ekle = db.prepare('INSERT INTO davet (davetli, davet_eden, cihaz, zaman, sayildi) VALUES (?, ?, ?, ?, 1)');
+  for (let i = 0; i < 98; i++) ekle.run('s' + i, eden, 'c' + i, Date.now());
+  db.prepare("INSERT INTO davet (davetli, davet_eden, cihaz, zaman, gunler, son_gun, icerik) VALUES ((SELECT id FROM hesap WHERE eposta = 'kotu@ornek.com'), ?, 'cx', ?, 6, '2000-01-01', 5)").run(eden, Date.now());
+  await iste('/v1/merhaba', { olaylar: {} }, YENI2);
+  d = (await iste('/v1/davetim', {}, DAVETCI)).veri;
+  const p = db.prepare('SELECT bitis FROM pro_hediye WHERE hesap = ?').get(eden);
+  ok(d.sayilan === 100 && d.odulAy === 1 && p && p.bitis > Date.now() + 29 * 86400000 && p.bitis < Date.now() + 31 * 86400000, '100 davet = 30 gün Kraliçe Modu');
+  await iste('/v1/merhaba', { olaylar: {} }, YENI2);
+  ok(db.prepare('SELECT bitis FROM pro_hediye WHERE hesap = ?').get(eden).bitis === p.bitis, 'aynı ödül iki kez verilmez');
+  for (let i = 98; i < 997; i++) ekle.run('s' + i, eden, 'c' + i, Date.now());
+  db.prepare("INSERT INTO davet (davetli, davet_eden, cihaz, zaman, gunler, son_gun, icerik) VALUES ('sonbekleyen', ?, 'cy', ?, 6, '2000-01-01', 5)").run(eden, Date.now());
+  // son bekleyen hesap gerçek bir oturumla değil, doğrudan güncellenir
+  db.prepare("UPDATE davet SET gunler = 7, icerik = 5 WHERE davetli = 'sonbekleyen'").run();
+  db.prepare("UPDATE davet SET sayildi = 1 WHERE davetli = 'sonbekleyen'").run();
+  // ödül hesaplaması bir sonraki sayılan davetle tetiklenir
+  db.prepare("INSERT INTO davet (davetli, davet_eden, cihaz, zaman, gunler, son_gun, icerik) VALUES ((SELECT id FROM hesap WHERE eposta = 'yeni@ornek.com'), ?, 'cz', ?, 6, '2000-01-01', 5) ON CONFLICT(davetli) DO UPDATE SET sayildi = 0, gunler = 6, son_gun = '2000-01-01', icerik = 5").run(eden, Date.now());
+  await iste('/v1/merhaba', { olaylar: {} }, YENI);
+  d = (await iste('/v1/davetim', {}, DAVETCI)).veri;
+  ok(d.sayilan >= 1000 && d.omur === true && db.prepare('SELECT bitis FROM pro_hediye WHERE hesap = ?').get(eden).bitis === 0, '1000 davet = ömür boyu Kraliçe Modu');
+  ok((await iste('/v1/ben', {}, DAVETCI)).veri.hesap.pro === -1, 'hesapta süresiz Pro görünüyor');
+}
+
 // cron
 await isci.scheduled({}, env, { waitUntil: p => p });
 console.log(`\n${gecti} geçti, ${kaldi} kaldı`);

@@ -123,6 +123,9 @@ function hesapBolumu(yenile) {
     kod = alan(t('hKurtarmaKodu'), 'text', 'off', 20), yeni = alan(t('hYeniSifre'), 'password', 'new-password');
   ep.el.setAttribute('inputmode', 'email');
   var kadiAlan = mod === 'kayit' ? kadiGirdisi('') : null;
+  /* arkadaşını getir: Play'den gelen davet kodu kendiliğinden dolar, elle de yazılabilir */
+  var davetAlan = mod === 'kayit' ? alan(t('agDavetKodu'), 'text', 'off', 12) : null;
+  if (davetAlan) { davetAlan.el.value = davetKoduYerel(); davetAlan.el.setAttribute('autocapitalize', 'off'); davetAlan.el.setAttribute('spellcheck', 'false'); }
   var btn = h('button', { class: 'btn ana', style: { width: '100%', 'margin-top': '6px' } }, mod === 'kayit' ? t('hKayit') : mod === 'sifre' ? t('hSifreSifirla') : t('hGiris'));
   if (mod === 'kayit') { kap.appendChild(ad.sar); kap.appendChild(kadiAlan.sar); }
   kap.appendChild(ep.sar);
@@ -153,7 +156,7 @@ function hesapBolumu(yenile) {
   if (mod === 'sifre' && yolE) { kap.appendChild(kg); kap.appendChild(epKod.sar); kap.appendChild(yeni.sar); }
   else if (mod === 'sifre') { kap.appendChild(h('p', { class: 'ayar-not', text: t('hSifreNot') })); kap.appendChild(kod.sar); kap.appendChild(yeni.sar); }
   else kap.appendChild(sf.sar);
-  if (mod === 'kayit') kap.appendChild(sf2.sar);
+  if (mod === 'kayit') { kap.appendChild(sf2.sar); kap.appendChild(davetAlan.sar); }
   kap.appendChild(btn);
   if (mod === 'giris') kap.appendChild(h('button', { class: 'hesap-link', text: t('hUnuttum'), on: { click: function () { S.hesapMod = 'sifre'; yenile(); } } }));
   if (mod === 'sifre') kap.appendChild(h('button', { class: 'hesap-link', text: t('hGiriseDon'), on: { click: function () { S.hesapMod = 'giris'; yenile(); } } }));
@@ -173,6 +176,7 @@ function hesapBolumu(yenile) {
       if (sf.el.value.length < 8) { tost(t('hSifreKisa')); sf.el.focus(); return; }
       if (sf.el.value !== sf2.el.value) { tost(t('hSifreEslesmedi')); sf2.el.focus(); return; }
       yol = '/v1/kayit'; govde = { ad: a, eposta: e, sifre: sf.el.value, kadi: kd };
+      var dk = davetKoduTemizle(davetAlan.el.value); if (dk) govde.davet = dk;
     } else if (mod === 'sifre') {
       if (yeni.el.value.length < 8) { tost(t('hSifreKisa')); yeni.el.focus(); return; }
       if (yolE) { yol = '/v1/kodsifirla'; govde = { eposta: e, kod: String(epKod.el.value || '').replace(/\D/g, '').slice(0, 6), yeniSifre: yeni.el.value }; }
@@ -187,6 +191,7 @@ function hesapBolumu(yenile) {
       sf.el.value = sf2.el.value = yeni.el.value = '';
       S.hesapMod = 'giris';
       if (mod === 'kayit' && typeof v.kurtarma === 'string') kurtarmaGoster(v.kurtarma, v.hesap.ad);
+      if (mod === 'kayit' && v.davetHediye === true) setTimeout(function () { tost(t('agHediyeGeldi')); }, 600);
       else tost(t('hHosgeldin', kirp(v.hesap.ad, 24)));
       yenile(); ciz();
     }).catch(function (x) {

@@ -63,6 +63,12 @@ public final class Kopru {
         return guvenli ? ekran.surum() : "";
     }
 
+    /* arkadaşını getir: Play kurulum yönlendirmesinden gelen davet kodu (yoksa boş) */
+    @JavascriptInterface
+    public String davetKodu() {
+        return guvenli ? Davet.kod(ekran) : "";
+    }
+
     @JavascriptInterface
     public void cubuk(final boolean koyu) {
         if (!guvenli) return;

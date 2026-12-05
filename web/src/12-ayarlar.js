@@ -67,6 +67,7 @@ function ayarIcerik(gov) {
         sabahAyarSatirlari(satir))));
     /* her zaman açık: paylaş, puanla, tur */
     gov.appendChild(h('div', { class: 'ayar-grup ayar-acik-grup' },
+      yzKurulu() ? satir('tac', t('agSatir'), t('agSatirAlt'), arkadasGetirSayfasi) : null,
       satir('paylas', t('paylasBaslik'), t('paylasAlt'), davetEt),
       satir('kalp', t('puanlaBaslik'), t('puanlaAlt'), uygulamayiPuanla),
       satir('bilgi', t('turBaslat'), t('turBaslatAlt'), function () { sekmeyeGec('bugun'); setTimeout(function () { turBaslat(true); }, 400); })));
