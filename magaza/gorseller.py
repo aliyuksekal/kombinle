@@ -16,12 +16,13 @@ FONT = KOK / 'web' / 'fonts'
 # (dosya, üst başlık, alt satır, koyu zemin mi)
 EKRANLAR = [
     ('mg04_kombin_acik.png', 'Dolabındakilerle<br>hazır kombin', 'Kıyafetlerinin fotoğrafını ekle, gerisini Kombinle yapsın', False),
-    ('tm_turkuaz.png', 'Havaya ve gününe<br>göre öneri', 'Toplantı, düğün, spor… nereye gittiğini söyle yeter', False),
+    ('sy1_kesfet.png', 'Kombinini paylaş,<br>ilham al', 'Topluluk, Editör seçkisi ve takip ettiklerin tek yerde', False),
+    ('sy3_anket.png', 'A mı B mi?<br>Topluluk seçsin', 'İki kombin arasında kaldığında oylamaya aç', True),
+    ('sy2_yorum.png', 'Yorum yap,<br>arkadaşını etiketle', '@ yaz, arkadaşın bildirim alsın', False),
     ('SABAH', 'Her sabah kombinin<br>telefonunda', 'Bildirim ve ana ekran widget\'ı: hava durumu + günün kombini', True),
-    ('mg10_sohbet_acik.png', 'Kombinle AI ile<br>konuş', 'Sor, sesli cevap versin: "Bugün ofiste ne giysem?"', False),
-    ('c1_renk_analizi.png', 'Sana yakışan<br>renkleri keşfet', 'Bir selfie ile renk analizi, ruj ve takı önerisi', True),
-    ('mg05_dolap_acik.png', '2 dakikada<br>dolabını doldur', 'Aynada tek fotoğraf ya da sipariş ekran görüntüsü yeter', False),
-    ('mg03_bugun_koyu.png', 'Koyu mod ve<br>10 renkli tema', 'Gözünü yormayan, sana göre bir görünüm', True),
+    ('mg10_sohbet_acik.png', 'AI Prenses\'e<br>sor', 'Yaz ya da sesli sor: "Bugün ofiste ne giysem?"', False),
+    ('sy5_profil.png', 'Takip et,<br>stilini paylaş', 'Kişi ara, profilleri gez, beğendiklerini takip et', False),
+    ('sy1_kesfet_koyu.png', 'Koyu mod ve<br>10 renkli tema', 'Gözünü yormayan, sana göre bir görünüm', True),
 ]
 
 
@@ -37,19 +38,19 @@ def fontlar():
 
 def sabah_ekrani():
     """Kilit ekranında sabah bildirimi + ana ekran widget'ı (uygulamanın gerçek metinleriyle çizilir)."""
-    kolaj = EKRAN / 'mg04_kombin_acik.png'
+    kolaj = EKRAN / 'kolaj_k1.jpg'   # sosyal_ekranlar.py örnek dolaptan üretir
     return f"""
 <div class="kilit">
   <div class="saat">07:30</div><div class="tarih">Salı, 27 Ekim</div>
   <div class="bildirim">
     <div class="b-ust"><span class="b-ikon">K</span><b>Kombinle</b><i>şimdi</i></div>
     <b class="b-baslik">Günaydın ☀️ Bugün 14–19°</b>
-    <span class="b-metin">Önerin: Krem kazak, lacivert kumaş pantolon, siyah babet</span>
-    <div class="b-resim" style="background-image:url(data:image/png;base64,{b64(kolaj)})"></div>
+    <span class="b-metin">Önerin: Krem kazak, kot pantolon, beyaz spor ayakkabı</span>
+    <div class="b-resim" style="background-image:url(data:image/jpeg;base64,{b64(kolaj)})"></div>
   </div>
   <div class="widget">
-    <div class="w-resim" style="background-image:url(data:image/png;base64,{b64(kolaj)})"></div>
-    <div class="w-yazi"><small>BUGÜN</small><b>Günaydın ☀️ Bugün 14–19°</b><span>Krem kazak, lacivert pantolon, siyah babet</span></div>
+    <div class="w-resim" style="background-image:url(data:image/jpeg;base64,{b64(kolaj)})"></div>
+    <div class="w-yazi"><small>BUGÜN</small><b>Günaydın ☀️ Bugün 14–19°</b><span>Krem kazak, kot pantolon, beyaz spor ayakkabı</span></div>
   </div>
 </div>"""
 
@@ -72,9 +73,9 @@ p{margin-top:28px;font-size:38px;line-height:1.3;text-align:center;opacity:.78;m
 .b-ust{display:flex;align-items:center;gap:12px;font-size:26px}.b-ust i{margin-left:auto;font-style:normal;opacity:.6}
 .b-ikon{width:40px;height:40px;border-radius:12px;background:#8A3A62;color:#fff;display:grid;place-items:center;font-weight:800}
 .b-baslik{font-size:32px}.b-metin{font-size:28px;opacity:.8;line-height:1.3}
-.b-resim{margin-top:10px;height:330px;border-radius:24px;background:#f3e9ef center 22%/cover no-repeat}
+.b-resim{margin-top:10px;height:420px;border-radius:24px;background:#f3f1f4 center/contain no-repeat}
 .widget{margin-top:36px;display:flex;gap:22px;padding:22px;border-radius:40px;background:rgba(255,255,255,.95);color:#2A1424;height:260px}
-.w-resim{flex:0 0 40%;border-radius:26px;background:#f3e9ef center 22%/cover no-repeat}
+.w-resim{flex:0 0 40%;border-radius:26px;background:#f3f1f4 center/contain no-repeat}
 .w-yazi{display:flex;flex-direction:column;justify-content:center;gap:8px}.w-yazi small{color:#C2185B;font-weight:800;font-size:22px;letter-spacing:.06em}
 .w-yazi b{font-size:30px;line-height:1.2}.w-yazi span{font-size:25px;color:#7B6274;line-height:1.3}
 """
@@ -117,7 +118,7 @@ def main():
             s.wait_for_timeout(300)
             s.screenshot(path=str(CIKTI / f'tr_{i:02d}.png'))
         s = t.new_page(viewport={'width': 1024, 'height': 500})
-        s.set_content(ONE_CIKAN % (fontlar(), b64(KOK / 'magaza' / 'kombinle-ikon-512.png'), b64(EKRAN / 'tm_turkuaz.png'), b64(EKRAN / 'mg04_kombin_acik.png')))
+        s.set_content(ONE_CIKAN % (fontlar(), b64(KOK / 'magaza' / 'kombinle-ikon-512.png'), b64(EKRAN / 'sy1_kesfet.png'), b64(EKRAN / 'mg04_kombin_acik.png')))
         s.wait_for_timeout(300)
         s.screenshot(path=str(CIKTI / 'one_cikan.png'))
         t.close()
