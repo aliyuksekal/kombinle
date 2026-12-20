@@ -103,6 +103,7 @@ dependencies {
     implementation 'com.google.mlkit:image-labeling:17.0.9'
     // Arka plan silme: konu ayırma (Google Play hizmetleri modeli telefona indirir)
     implementation 'com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1'
+    implementation 'com.google.android.gms:play-services-base:18.5.0'   // ModuleInstall: arka plan modelini önceden indirmek için
     // Kombinle'nin kendi kıyafet tanıma modelini telefonda çalıştırır (LiteRT, 16 KB sayfa uyumlu)
     implementation 'com.google.ai.edge.litert:litert:1.4.0'
     // Uygulama kapalıyken yeni takipçi ve mesajları kontrol edip telefon bildirimi gösterir

@@ -222,6 +222,7 @@ public class AnaEkran extends Activity {
         acilacakAl(getIntent());
         BildirimIscisi.planla(this);
         Sabah.planla(this);
+        ModelIndir.arkaPlanModeli(this);
     }
 
     private void acilacakAl(Intent i) {

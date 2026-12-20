@@ -221,7 +221,7 @@ function parcaDuzenle(p, yeni) {
       return Depo.resimYaz(p.id, { buyuk: r.buyuk, kucuk: r.kucuk }).then(function () {
         p.kesik = 1; return Depo.parcaYaz(p);
       }).then(function () { urlBirak(p.id); silmede = false; ciz2(); ciz(); tost(t('arkaSilindi')); });
-    }).catch(function (e) { silmede = false; hataYakala(e); tost(e && e.message === 'model' ? t('arkaModel') : t('arkaOlmadi')); });
+    }).catch(function (e) { silmede = false; if (!(e && e.beklenen)) hataYakala(e); tost(e && e.message === 'model' ? t('arkaModel') : t('arkaOlmadi')); });
   }
   var kaydediliyor = false;
   function kaydet() {

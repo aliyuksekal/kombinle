@@ -8,6 +8,7 @@ import android.webkit.JavascriptInterface;
 
 import java.util.Locale;
 
+import com.google.mlkit.common.MlKitException;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.label.ImageLabel;
 import com.google.mlkit.vision.label.ImageLabeler;
@@ -346,7 +347,9 @@ public final class Kopru {
                             }
                             gonder(req, true, "etiketler", a);
                         })
-                        .addOnFailureListener(e -> gonder(req, false, "hata", "model"));
+                        /* model telefona henüz inmediyse (Play dışından kurulumda ilk kullanım) "model", diğer hatalar "islem" */
+                        .addOnFailureListener(e -> gonder(req, false, "hata",
+                                e instanceof MlKitException && ((MlKitException) e).getErrorCode() == MlKitException.UNAVAILABLE ? "model" : "islem"));
             } catch (Throwable t) {
                 gonder(req, false, "hata", "coz");
             }

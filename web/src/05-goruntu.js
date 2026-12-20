@@ -558,12 +558,17 @@ function modelYeterli(an) {
   return !taki;
 }
 
+/* Kullanıcının fotoğrafından kaynaklanan, uygulama hatası sayılmayan sonuçlar: hata raporuna gönderilmez */
+function beklenenHata(mesaj) { var e = new Error(mesaj); e.beklenen = true; return e; }
+
 /* ---------- Arka plan silme ----------
    Telefonda Google ML Kit (konu ayırma) kullanılır; yoksa ya da model hazır değilse
    uygulamanın kendi zemin analiziyle kesilir. Sonuç saydam WebP olarak saklanır. */
 function arkaPlanSil(blob) {
+  var yerelNeden = '';   // telefonun ayırıcısı neden olmadı: 'model' = model henüz inmedi
   var yerel = YEREL && typeof YEREL.arkaSil === 'function'
     ? blobDataUrl(blob).then(function (d) { return yerelCagir('arkaSil', [d.slice(d.indexOf(',') + 1)], 60000); }).then(function (d) {
+      if (!d.ok) yerelNeden = d.hata === 'model' ? 'model' : 'yerel';
       if (!d.ok || typeof d.png !== 'string' || d.png.length > 20e6) return null;
       return resimCoz(dataUrlBlob2('data:image/png;base64,' + d.png, 'image/png')).then(function (bmp) {
         var c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
@@ -578,12 +583,13 @@ function arkaPlanSil(blob) {
     return resimCoz(blob).then(function (bmp) {
       var r = zeminAyir(bmp);
       try { if (bmp.close) bmp.close(); if (bmp.kapat) bmp.kapat(); } catch (e) { }
-      if (!r) throw new Error('kesilemedi');
+      /* yedek yöntem de ayıramadıysa: model inmediyse "birazdan tekrar dene", değilse fotoğraf uygun değil */
+      if (!r) throw beklenenHata(yerelNeden === 'model' ? 'model' : 'kesilemedi');
       return r;
     });
   }).then(function (c) {
     var kirpik = saydamKirp(c);
-    if (!kirpik) throw new Error('kesilemedi');
+    if (!kirpik) throw beklenenHata('kesilemedi');
     /* küçük kalan kesik büyütülür: arka planı silinen parça küçülmüş görünmesin */
     var buyuk = olcekleEnAz(kirpik, 1024, 768), kucuk = olcekleEnAz(kirpik, 420, 420);
     var px = olcekle(kirpik, 128), x = px.getContext('2d', { willReadFrequently: true });
