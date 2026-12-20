@@ -148,7 +148,8 @@ with sync_playwright() as pw:
     p.click('nav.alt-menu button[data-sekme="ayarlar"]'); p.wait_for_timeout(400)
     p.evaluate("document.querySelector('.ayar-kart[data-kart=veri]').open = true"); p.wait_for_timeout(150); p.click('.ayar-sekme button.satir:has-text("Gizlilik")'); p.wait_for_timeout(400)
     tum = p.evaluate("document.body.innerText")
-    ok('Google' not in tum and 'Gemini' not in tum, 'gizlilik ve ayarlar sayfasında marka adı yok')
+    tum2 = tum.replace('Google Play', '')   # mağazanın adı serbest; yapay zekâ markası (Google/Gemini) yasak
+    ok('Google' not in tum2 and 'Gemini' not in tum, 'gizlilik ve ayarlar sayfasında yapay zekâ marka adı yok')
     o.ekran('85_gizlilik')
     html = open(os.path.join(os.path.dirname(__file__), '..', 'dist', 'kombinle.html'), encoding='utf-8').read()
     ok('Gemini' not in html and 'gemini' not in html, 'uygulama paketinde "Gemini" geçmiyor')
